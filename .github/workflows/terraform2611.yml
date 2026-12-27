@@ -16,6 +16,15 @@ on:
           - us-east-2
           - eu-north-1
 
+      action:
+        description: "Select Terraform Action"
+        required: true
+        default: 'apply'
+        type: choice
+        options:
+          - apply
+          - destroy
+
       force_unlock:
         description: "Force unlock the Terraform state before planning"
         required: false
@@ -58,7 +67,7 @@ jobs:
 
       - name: Validate AWS Region
         run: |
-          if [[ "$AWS_REGION" != "us-east-1" && "$AWS_REGION" != "us-east-2" && "$AWS_REGION" != "eu-north-1 ]]; then
+          if [[ "$AWS_REGION" != "us-east-1" && "$AWS_REGION" != "us-east-2" && "$AWS_REGION" != "eu-north-1" ]]; then
             echo "::error::Invalid AWS region: $AWS_REGION"
             exit 1
           fi
@@ -96,8 +105,12 @@ jobs:
       - name: Terraform Plan
         run: terraform plan -input=false
 
-      - name: Terraform Destroy
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      - name: Terraform apply
+        if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'apply' )
+        run: terraform apply -auto-approve -input=false
+
+      - name: Terraform destroy
+        if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' )
         run: terraform destroy -auto-approve -input=false
 
 
