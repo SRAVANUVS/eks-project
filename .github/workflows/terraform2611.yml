@@ -68,9 +68,9 @@ jobs:
       - name: Configure AWS Credentials with OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ inputs.aws_region || vars.AWS_REGION }}
-          role-session-name: GitHubTerraform-${{ github.run_id }}
+          role-session-name: EKS-Project-1-${{ github.run_id }}
 
       - name: Terraform Init
         run: terraform init -input=false
