@@ -1,3 +1,4 @@
+
 name: Terraform Production
 
 on:
@@ -14,14 +15,15 @@ on:
         options:
           - us-east-1
           - us-east-2
-          - ap-southeast-1
+          - eu-north-1
 
       action:
         description: "Select Terraform Action"
         required: true
-        default: 'apply'
+        default: apply
         type: choice
         options:
+          - plan
           - apply
           - destroy
 
@@ -63,11 +65,11 @@ jobs:
           terraform_version: 1.10.5
 
       - name: Terraform Format
-        run: terraform fmt 
+        run: terraform fmt -check -recursive
 
       - name: Validate AWS Region
         run: |
-          if [[ "$AWS_REGION" != "us-east-1" && "$AWS_REGION" != "us-east-2" && "$AWS_REGION" != "ap-southeast-1" ]]; then
+          if [[ "$AWS_REGION" != "us-east-1" && "$AWS_REGION" != "us-east-2" && "$AWS_REGION" != "eu-north-1" ]]; then
             echo "::error::Invalid AWS region: $AWS_REGION"
             exit 1
           fi
@@ -78,8 +80,8 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ inputs.aws_region || vars.AWS_REGION }}
-          role-session-name: GitHubTerraform-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: EKS-Project-1-${{ github.run_id }}
 
       - name: Terraform Init
         run: terraform init -input=false
@@ -100,15 +102,16 @@ jobs:
             exit 1
           fi
 
-          echo "yes" | terraform force-unlock "$TF_LOCK_ID"
+          terraform force-unlock -force "$TF_LOCK_ID"
 
       - name: Terraform Plan
+        if: ${{ github.event_name == 'pull_request' || inputs.action == 'plan' || inputs.action == 'apply' || inputs.action == 'destroy' }}
         run: terraform plan -input=false
 
-      - name: Terraform apply
-        if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'apply' )
+      - name: Terraform Apply
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'apply' }}
         run: terraform apply -auto-approve -input=false
 
-      - name: Terraform destroy
-        if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' )
+      - name: Terraform Destroy
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' }}
         run: terraform destroy -auto-approve -input=false
