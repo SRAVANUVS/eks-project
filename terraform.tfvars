@@ -7,7 +7,7 @@ bastion_instance_type    = "m7i-flex.large"
 bastion_root_volume_size = 30
 
 key_pair_name    = "myekskp"
-ssh_allowed_cidr = "REPLACE_WITH_YOUR_PUBLIC_IP/32"
+ssh_allowed_cidr = "49.43.202.78/32"/32"
 
 # VPC configuration
 vpc_cidr = "10.0.0.0/16"
