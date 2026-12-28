@@ -32,7 +32,7 @@ resource "aws_security_group" "bastion_sg" {
 }
 
 resource "aws_iam_role" "bastion" {
-  name = "${var.cluster_name}-bastion-server-role-eks"
+  name = "${var.cluster_name}-bastion-2611-role-eks"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -48,12 +48,12 @@ resource "aws_iam_role" "bastion" {
   })
 
   tags = {
-    Name = "${var.cluster_name}-bastion-server-role-eks"
+    Name = "${var.cluster_name}-bastion-2711-role-eks"
   }
 }
 
 resource "aws_iam_role_policy" "bastion_eks_read" {
-  name = "${var.cluster_name}-bastion-server-eks-read"
+  name = "${var.cluster_name}-bastion-26.12-eks-read"
   role = aws_iam_role.bastion.id
 
   policy = jsonencode({
@@ -79,7 +79,7 @@ resource "aws_iam_role_policy_attachment" "bastion_ecr_readonly" {
 }
 
 resource "aws_iam_instance_profile" "bastion" {
-  name = "${var.cluster_name}-bastion-profile-eks"
+  name = "${var.cluster_name}-bastion-26.11-eks"
   role = aws_iam_role.bastion.name
 }
 
