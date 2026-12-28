@@ -1,41 +1,17 @@
-
 name: Terraform Production
 
 on:
-  pull_request:
-    branches: [main]
-
   workflow_dispatch:
     inputs:
-      aws_region:
-        description: "Select AWS Region"
-        required: true
-        default: ap-southeast-1
-        type: choice
-        options:
-          - us-east-1
-          - us-east-2
-          - ap-southeast-1
-
       action:
-        description: "Select Terraform Action"
+        description: "Select Terraform action"
         required: true
-        default: 'apply'
+        default: plan
         type: choice
         options:
+          - plan
           - apply
           - destroy
-
-      force_unlock:
-        description: "Force unlock the Terraform state before planning"
-        required: false
-        default: false
-        type: boolean
-
-      lock_id:
-        description: "Terraform state lock ID"
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -46,143 +22,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
+  terraform:
     name: Terraform
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 90
 
     env:
-      AWS_REGION: ${{ inputs.aws_region || vars.AWS_REGION }}
-      AWS_DEFAULT_REGION: ${{ inputs.aws_region || vars.AWS_REGION }}
-      TF_VAR_aws_region: ${{ inputs.aws_region || vars.AWS_REGION }}
+      AWS_REGION: ap-southeast-1
+      TF_IN_AUTOMATION: true
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: hashicorp/setup-terraform@v3
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.10.5
 
-      - name: Terraform Format
-        run: terraform fmt
-
-      - name: Validate AWS Region
-        run: |
-          if [[ "$AWS_REGION" != "us-east-1" && "$AWS_REGION" != "us-east-2" && "$AWS_REGION" != "ap-southeast-1" ]]; then
-            echo "::error::Invalid AWS region: $AWS_REGION"
-            exit 1
-          fi
-
-          echo "Deploying infrastructure to: $AWS_REGION"
-
-      - name: Configure AWS Credentials with OIDC
-        uses: aws-actions/configure-aws-credentials@v6.3.3
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ inputs.aws_region || vars.AWS_REGION }}
-          role-session-name: EKS-Project-1-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
 
-      - name: Inspect Existing AWS EKS Resources
-        run: |
-          echo "========== EKS CLUSTER =========="
-          aws eks describe-cluster \
-            --name raham-cluster-1 \
-            --region ap-southeast-1 \
-            --query 'cluster.{Name:name,Version:version,Status:status,Role:roleArn,VPC:resourcesVpcConfig.vpcId,Subnets:resourcesVpcConfig.subnetIds,SecurityGroups:resourcesVpcConfig.securityGroupIds,ClusterSecurityGroup:resourcesVpcConfig.clusterSecurityGroupId,Encryption:encryptionConfig,Logging:logging}'
-
-          echo "========== NODE GROUPS =========="
-          aws eks list-nodegroups \
-            --cluster-name raham-cluster-1 \
-            --region ap-southeast-1
-
-          echo "========== EXISTING VPC =========="
-          aws ec2 describe-vpcs \
-            --vpc-ids vpc-05feef4d398124d67 \
-            --region ap-southeast-1 \
-            --query 'Vpcs[*].{VpcId:VpcId,CIDR:CidrBlock}'
-
-          echo "========== EXISTING SUBNETS =========="
-          aws ec2 describe-subnets \
-            --subnet-ids subnet-004494b947ce115f2 subnet-01926dd96bb12cbc3 subnet-0ad06ded8ebfed37c \
-            --region ap-southeast-1 \
-            --query 'Subnets[*].{SubnetId:SubnetId,CIDR:CidrBlock,AZ:AvailabilityZone,VPC:VpcId}'
-
-      # NEW STEP: Inspect existing VPC resources
-      - name: Inspect Existing VPC Resources
-        run: |
-          echo "========== VPC SUBNETS =========="
-          aws ec2 describe-subnets \
-            --filters "Name=vpc-id,Values=vpc-05feef4d398124d67" \
-            --region ap-southeast-1 \
-            --query 'Subnets[*].{ID:SubnetId,CIDR:CidrBlock,AZ:AvailabilityZone,PublicIP:MapPublicIpOnLaunch}'
-
-          echo "========== INTERNET GATEWAYS =========="
-          aws ec2 describe-internet-gateways \
-            --filters "Name=attachment.vpc-id,Values=vpc-05feef4d398124d67" \
-            --region ap-southeast-1
-
-          echo "========== NAT GATEWAYS =========="
-          aws ec2 describe-nat-gateways \
-            --filter "Name=vpc-id,Values=vpc-05feef4d398124d67" \
-            --region ap-southeast-1 \
-            --query 'NatGateways[*].{ID:NatGatewayId,State:State,Subnet:SubnetId}'
-
-          echo "========== ROUTE TABLES =========="
-          aws ec2 describe-route-tables \
-            --filters "Name=vpc-id,Values=vpc-05feef4d398124d67" \
-            --region ap-southeast-1 \
-            --query 'RouteTables[*].{ID:RouteTableId,Associations:Associations[*].SubnetId,Routes:Routes[*].{Destination:DestinationCidrBlock,Gateway:GatewayId,NAT:NatGatewayId}}'
-
-      - name: Terraform Init
-        run: terraform init -input=false
-
-      - name: Check Terraform State
-        run: |
-          echo "Current Terraform Workspace:"
-          terraform workspace show
-
-          echo "Checking existing EKS resources in Terraform state:"
-          terraform state list | grep -E 'module\.eks\.aws_eks_cluster\.this|module\.eks\.aws_cloudwatch_log_group\.this|module\.eks\.module\.kms\.aws_kms_alias\.this' || true
-
-      - name: Check Imported Resource Details
-        run: |
-          echo "========== EKS CLUSTER =========="
-          terraform state show 'module.eks.aws_eks_cluster.this[0]'
-
-          echo "========== CLOUDWATCH LOG GROUP =========="
-          terraform state show 'module.eks.aws_cloudwatch_log_group.this[0]'
-
-          echo "========== KMS ALIAS =========="
-          terraform state show 'module.eks.module.kms.aws_kms_alias.this["cluster"]'
-
-      - name: Terraform Validate
-        run: terraform validate
-
-      - name: Verify AWS Identity
+      - name: Verify AWS identity
         run: aws sts get-caller-identity
 
-      - name: Terraform Force Unlock
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.force_unlock }}
-        env:
-          TF_LOCK_ID: ${{ inputs.lock_id }}
-        run: |
-          if [ -z "$TF_LOCK_ID" ]; then
-            echo "::error::lock_id is required when force_unlock is enabled"
-            exit 1
-          fi
+      - name: Terraform format check
+        run: terraform fmt -check -recursive
 
-          echo "yes" | terraform force-unlock "$TF_LOCK_ID"
+      - name: Terraform init
+        run: terraform init -reconfigure
 
-      - name: Terraform Plan
-        run: terraform plan -input=false
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform plan
+        if: ${{ inputs.action == 'plan' || inputs.action == 'apply' }}
+        run: terraform plan -out=tfplan
+
+      - name: Terraform destroy plan
+        if: ${{ inputs.action == 'destroy' }}
+        run: terraform plan -destroy -out=tfplan
 
       - name: Terraform apply
-        if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'apply' )
-        run: terraform apply -auto-approve -input=false
-
-      - name: Terraform destroy
-        if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' )
-        run: terraform destroy -auto-approve -input=false
+        if: ${{ inputs.action == 'apply' || inputs.action == 'destroy' }}
+        run: terraform apply -auto-approve tfplan
 
 
 
