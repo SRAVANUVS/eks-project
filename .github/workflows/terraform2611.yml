@@ -82,7 +82,6 @@ jobs:
           aws-region: ${{ inputs.aws_region || vars.AWS_REGION }}
           role-session-name: EKS-Project-1-${{ github.run_id }}
 
-      # Inspect existing AWS resources
       - name: Inspect Existing AWS EKS Resources
         run: |
           echo "========== EKS CLUSTER =========="
@@ -107,6 +106,32 @@ jobs:
             --subnet-ids subnet-004494b947ce115f2 subnet-01926dd96bb12cbc3 subnet-0ad06ded8ebfed37c \
             --region ap-southeast-1 \
             --query 'Subnets[*].{SubnetId:SubnetId,CIDR:CidrBlock,AZ:AvailabilityZone,VPC:VpcId}'
+
+      # NEW STEP: Inspect existing VPC resources
+      - name: Inspect Existing VPC Resources
+        run: |
+          echo "========== VPC SUBNETS =========="
+          aws ec2 describe-subnets \
+            --filters "Name=vpc-id,Values=vpc-05feef4d398124d67" \
+            --region ap-southeast-1 \
+            --query 'Subnets[*].{ID:SubnetId,CIDR:CidrBlock,AZ:AvailabilityZone,PublicIP:MapPublicIpOnLaunch}'
+
+          echo "========== INTERNET GATEWAYS =========="
+          aws ec2 describe-internet-gateways \
+            --filters "Name=attachment.vpc-id,Values=vpc-05feef4d398124d67" \
+            --region ap-southeast-1
+
+          echo "========== NAT GATEWAYS =========="
+          aws ec2 describe-nat-gateways \
+            --filter "Name=vpc-id,Values=vpc-05feef4d398124d67" \
+            --region ap-southeast-1 \
+            --query 'NatGateways[*].{ID:NatGatewayId,State:State,Subnet:SubnetId}'
+
+          echo "========== ROUTE TABLES =========="
+          aws ec2 describe-route-tables \
+            --filters "Name=vpc-id,Values=vpc-05feef4d398124d67" \
+            --region ap-southeast-1 \
+            --query 'RouteTables[*].{ID:RouteTableId,Associations:Associations[*].SubnetId,Routes:Routes[*].{Destination:DestinationCidrBlock,Gateway:GatewayId,NAT:NatGatewayId}}'
 
       - name: Terraform Init
         run: terraform init -input=false
@@ -158,6 +183,8 @@ jobs:
       - name: Terraform destroy
         if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' )
         run: terraform destroy -auto-approve -input=false
+
+
 
 
 
