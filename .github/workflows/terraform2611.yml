@@ -1,3 +1,4 @@
+
 name: Terraform Production
 
 on:
@@ -63,7 +64,7 @@ jobs:
           terraform_version: 1.10.5
 
       - name: Terraform Format
-        run: terraform fmt 
+        run: terraform fmt
 
       - name: Validate AWS Region
         run: |
@@ -83,6 +84,15 @@ jobs:
 
       - name: Terraform Init
         run: terraform init -input=false
+
+      # NEW STEP: Check Terraform State
+      - name: Check Terraform State
+        run: |
+          echo "Current Terraform Workspace:"
+          terraform workspace show
+
+          echo "Checking existing EKS resources in Terraform state:"
+          terraform state list | grep -E 'module\.eks\.aws_eks_cluster\.this|module\.eks\.aws_cloudwatch_log_group\.this|module\.eks\.module\.kms\.aws_kms_alias\.this' || true
 
       - name: Terraform Validate
         run: terraform validate
@@ -112,5 +122,6 @@ jobs:
       - name: Terraform destroy
         if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' )
         run: terraform destroy -auto-approve -input=false
+
 
 
