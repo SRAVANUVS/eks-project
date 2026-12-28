@@ -85,7 +85,6 @@ jobs:
       - name: Terraform Init
         run: terraform init -input=false
 
-      # NEW STEP: Check Terraform State
       - name: Check Terraform State
         run: |
           echo "Current Terraform Workspace:"
@@ -93,6 +92,17 @@ jobs:
 
           echo "Checking existing EKS resources in Terraform state:"
           terraform state list | grep -E 'module\.eks\.aws_eks_cluster\.this|module\.eks\.aws_cloudwatch_log_group\.this|module\.eks\.module\.kms\.aws_kms_alias\.this' || true
+
+      - name: Check Imported Resource Details
+        run: |
+          echo "========== EKS CLUSTER =========="
+          terraform state show 'module.eks.aws_eks_cluster.this[0]'
+
+          echo "========== CLOUDWATCH LOG GROUP =========="
+          terraform state show 'module.eks.aws_cloudwatch_log_group.this[0]'
+
+          echo "========== KMS ALIAS =========="
+          terraform state show 'module.eks.module.kms.aws_kms_alias.this["cluster"]'
 
       - name: Terraform Validate
         run: terraform validate
@@ -122,6 +132,7 @@ jobs:
       - name: Terraform destroy
         if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' )
         run: terraform destroy -auto-approve -input=false
+
 
 
 
