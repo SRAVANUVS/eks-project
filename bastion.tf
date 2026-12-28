@@ -30,15 +30,12 @@ resource "aws_iam_role" "bastion" {
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-
     Statement = [
       {
         Effect = "Allow"
-
         Principal = {
           Service = "ec2.amazonaws.com"
         }
-
         Action = "sts:AssumeRole"
       }
     ]
@@ -55,18 +52,15 @@ resource "aws_iam_role_policy" "bastion_eks_read" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-
     Statement = [
       {
         Effect = "Allow"
-
         Action = [
           "eks:DescribeCluster",
           "eks:ListClusters",
           "eks:DescribeNodegroup",
           "eks:ListNodegroups"
         ]
-
         Resource = "*"
       }
     ]
@@ -96,7 +90,7 @@ resource "aws_instance" "bastion" {
   user_data = templatefile(
     "${path.module}/bastion_bootstrap.sh.tpl",
     {
-      aws_region  = var.aws_region
+      aws_region   = var.aws_region
       cluster_name = var.cluster_name
     }
   )
@@ -124,3 +118,7 @@ resource "aws_instance" "bastion" {
     module.eks
   ]
 }
+
+
+
+  
