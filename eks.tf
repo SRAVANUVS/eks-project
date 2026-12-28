@@ -1,11 +1,3 @@
-# ───────────────────────────────────────────────
-# EKS Cluster + Managed Nodegroup
-# Equivalent to your eksctl commands:
-#   eksctl create cluster --name=raham-cluster --version 1.32 ...
-#   eksctl utils associate-iam-oidc-provider ...
-#   eksctl create nodegroup --cluster=raham-cluster --node-type=t3.micro ...
-# ───────────────────────────────────────────────
-
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
   version = "~> 20.31"
@@ -13,9 +5,44 @@ module "eks" {
   cluster_name    = var.cluster_name
   cluster_version = var.cluster_version
 
-  cluster_endpoint_public_access           = true
+  cluster_endpoint_public_access = true
+
   enable_cluster_creator_admin_permissions = true
 
+  authentication_mode = "API_AND_CONFIG_MAP"
+
+  # Use EKS-managed add-ons
+  bootstrap_self_managed_addons = false
+
+  cluster_addons = {
+    vpc-cni = {
+      most_recent    = true
+      before_compute = true
+    }
+
+    kube-proxy = {
+      most_recent = true
+    }
+
+    coredns = {
+      most_recent = true
+    }
+  }
+
+  # KMS encryption
+  create_kms_key = true
+
+  # CloudWatch control plane logging
+  create_cloudwatch_log_group            = true
+  cloudwatch_log_group_retention_in_days = 90
+
+  cluster_enabled_log_types = [
+    "api",
+    "audit",
+    "authenticator"
+  ]
+
+  # Bastion administrator access
   access_entries = {
     bastion-admin = {
       principal_arn = aws_iam_role.bastion.arn
@@ -24,6 +51,7 @@ module "eks" {
       policy_associations = {
         admin = {
           policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
           access_scope = {
             type = "cluster"
           }
@@ -35,7 +63,7 @@ module "eks" {
   vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
 
-  # Equivalent to: eksctl utils associate-iam-oidc-provider --approve
+  # OIDC provider for IRSA
   enable_irsa = true
 
   eks_managed_node_group_defaults = {
@@ -53,25 +81,12 @@ module "eks" {
 
       disk_size = var.node_volume_size
 
-      # Disable launch template behavior entirely so remote_access can be passed directly to EKS.
       create_launch_template     = false
       use_custom_launch_template = false
 
-      # Equivalent to: --ssh-access --ssh-public-key=abcd
       remote_access = {
         ec2_ssh_key               = var.key_pair_name
         source_security_group_ids = [aws_security_group.bastion_sg.id]
-      }
-
-      # Equivalent to: --asg-access --external-dns-access
-      #                --full-ecr-access --appmesh-access --alb-ingress-access
-      iam_role_additional_policies = {
-        AmazonEKSWorkerNodePolicy            = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
-        AmazonEKS_CNI_Policy                 = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
-        AmazonEC2ContainerRegistryFullAccess = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryFullAccess"
-        AmazonEC2ContainerRegistryReadOnly   = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
-        ElasticLoadBalancingFullAccess       = "arn:aws:iam::aws:policy/ElasticLoadBalancingFullAccess"
-        AutoScalingFullAccess                = "arn:aws:iam::aws:policy/AutoScalingFullAccess"
       }
 
       labels = {
@@ -79,15 +94,15 @@ module "eks" {
       }
 
       tags = {
-        Name = "${var.project_name}-eks-node"
+        Name = "${var.cluster_name}-eks-node"
       }
     }
   }
 
-  # Allow the bastion host to reach the cluster API
+  # Allow bastion to reach Kubernetes API
   cluster_security_group_additional_rules = {
     ingress_from_bastion = {
-      description              = "Allow bastion host to access EKS API"
+      description              = "Allow bastion to access EKS API"
       protocol                 = "tcp"
       from_port                = 443
       to_port                  = 443
@@ -98,13 +113,5 @@ module "eks" {
 
   tags = {
     Name = var.cluster_name
-  }
-}
-
-removed {
-  from = kubernetes_cluster_role_binding.bastion_admin
-
-  lifecycle {
-    destroy = false
   }
 }
