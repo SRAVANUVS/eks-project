@@ -82,14 +82,14 @@ jobs:
           aws-region: ${{ inputs.aws_region || vars.AWS_REGION }}
           role-session-name: EKS-Project-1-${{ github.run_id }}
 
-      # NEW STEP: Inspect existing AWS resources
+      # Inspect existing AWS resources
       - name: Inspect Existing AWS EKS Resources
         run: |
           echo "========== EKS CLUSTER =========="
           aws eks describe-cluster \
             --name raham-cluster-1 \
             --region ap-southeast-1 \
-            --query 'cluster.{Name:name,Version:version,Status:status,Role:roleArn,VPC:vpcConfig.vpcId,Subnets:vpcConfig.subnetIds,Encryption:encryptionConfig,Logging:logging}'
+            --query 'cluster.{Name:name,Version:version,Status:status,Role:roleArn,VPC:resourcesVpcConfig.vpcId,Subnets:resourcesVpcConfig.subnetIds,SecurityGroups:resourcesVpcConfig.securityGroupIds,ClusterSecurityGroup:resourcesVpcConfig.clusterSecurityGroupId,Encryption:encryptionConfig,Logging:logging}'
 
           echo "========== NODE GROUPS =========="
           aws eks list-nodegroups \
@@ -158,6 +158,8 @@ jobs:
       - name: Terraform destroy
         if: github.event_name == 'push' || ( github.event_name == 'workflow_dispatch' && inputs.action == 'destroy' )
         run: terraform destroy -auto-approve -input=false
+
+
 
 
 
