@@ -1,43 +1,50 @@
-# ───────────────────────────────────────────────
-# Outputs — everything you need after `terraform apply`
-# ───────────────────────────────────────────────
-
 output "cluster_name" {
   description = "EKS cluster name"
   value       = module.eks.cluster_name
 }
 
 output "cluster_endpoint" {
-  description = "EKS cluster API endpoint"
+  description = "EKS cluster endpoint"
   value       = module.eks.cluster_endpoint
 }
 
 output "cluster_version" {
-  description = "Kubernetes version running on the EKS control plane"
+  description = "Kubernetes version"
   value       = module.eks.cluster_version
 }
 
 output "cluster_security_group_id" {
-  description = "Security group ID attached to the EKS cluster"
+  description = "EKS cluster security group ID"
   value       = module.eks.cluster_security_group_id
 }
 
 output "vpc_id" {
-  description = "VPC ID where EKS and the bastion host are deployed"
+  description = "VPC ID"
   value       = module.vpc.vpc_id
 }
 
 output "oidc_provider_arn" {
-  description = "IAM OIDC provider ARN (equivalent to: eksctl utils associate-iam-oidc-provider)"
+  description = "EKS OIDC provider ARN"
   value       = module.eks.oidc_provider_arn
 }
 
+output "nodegroup_name" {
+  description = "EKS managed node group name"
+  value       = var.nodegroup_name
+}
+
+output "bastion_public_ip" {
+  description = "Bastion public IP"
+  value       = aws_instance.bastion.public_ip
+}
+
+output "bastion_ssh_command" {
+  description = "SSH command to connect to bastion"
+  value       = "ssh -i ${var.key_pair_name}.pem ubuntu@${aws_instance.bastion.public_ip}"
+}
+
 output "configure_kubectl" {
-  description = "Run this command on the bastion host (or locally) to configure kubectl"
+  description = "Command to configure kubectl"
   value       = "aws eks update-kubeconfig --region ${var.aws_region} --name ${module.eks.cluster_name}"
 }
 
-output "nodegroup_name" {
-  description = "EKS managed nodegroup name"
-  value       = var.nodegroup_name
-}
