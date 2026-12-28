@@ -1,125 +1,111 @@
 variable "aws_region" {
-  description = "AWS region to deploy all resources"
+  description = "AWS region"
   type        = string
   default     = "ap-southeast-1"
 }
 
 variable "project_name" {
-  description = "Project name used as a prefix for all resources"
+  description = "Project name"
   type        = string
   default     = "raham"
 }
 
-# ───────────────────────────────
-# Bastion / Admin EC2 instance vars
-# ───────────────────────────────
 variable "bastion_ami_id" {
-  description = "Ubuntu 22.04 LTS AMI ID for the bastion/admin host (region-specific, update if changing region)"
+  description = "Ubuntu 22.04 AMI ID"
   type        = string
-  default     = "ami-0532913178263be11" # Ubuntu 22.04 LTS - ap-southeast-1 (Singapore)
 }
 
 variable "bastion_instance_type" {
-  description = "EC2 instance type for the bastion host"
+  description = "Bastion EC2 instance type"
   type        = string
   default     = "m7i-flex.large"
 }
 
 variable "bastion_root_volume_size" {
-  description = "Root EBS volume size in GB for the bastion host"
+  description = "Bastion root volume size in GB"
   type        = number
   default     = 30
 }
 
 variable "key_pair_name" {
-  description = "Existing EC2 key pair name for SSH access to the bastion host"
+  description = "Existing EC2 key pair"
   type        = string
-  default     = "eksngone"
 }
 
 variable "ssh_allowed_cidr" {
-  description = "CIDR block allowed to SSH into the bastion host — restrict this to your IP in production"
+  description = "Your public IP address with /32"
   type        = string
-  default     = "0.0.0.0/0"
+
+  validation {
+    condition = (
+      can(cidrnetmask(var.ssh_allowed_cidr)) &&
+      var.ssh_allowed_cidr != "0.0.0.0/0"
+    )
+    error_message = "Use your public IP with /32. Do not use 0.0.0.0/0."
+  }
 }
 
-# ───────────────────────────────
-# VPC vars
-# ───────────────────────────────
 variable "vpc_cidr" {
-  description = "CIDR block for the VPC"
+  description = "VPC CIDR"
   type        = string
   default     = "10.0.0.0/16"
 }
 
 variable "azs" {
-  description = "Availability zones to spread the EKS cluster and subnets across"
+  description = "Availability zones"
   type        = list(string)
-  default     = ["ap-southeast-1a", "ap-southeast-1b", "ap-southeast-1c"]
 }
 
 variable "public_subnet_cidrs" {
-  description = "CIDR blocks for public subnets (one per AZ)"
+  description = "Public subnet CIDRs"
   type        = list(string)
-  default     = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]
 }
 
 variable "private_subnet_cidrs" {
-  description = "CIDR blocks for private subnets (one per AZ) — EKS worker nodes live here"
+  description = "Private subnet CIDRs"
   type        = list(string)
-  default     = ["10.0.101.0/24", "10.0.102.0/24", "10.0.103.0/24"]
 }
 
-# ───────────────────────────────
-# EKS Cluster vars
-# ───────────────────────────────
 variable "cluster_name" {
-  description = "Name of the EKS cluster"
+  description = "EKS cluster name"
   type        = string
-  default     = "raham-cluster"
 }
 
 variable "cluster_version" {
-  description = "Kubernetes version for the EKS control plane"
+  description = "Kubernetes version"
   type        = string
-  default     = "1.33"
 }
 
-# ───────────────────────────────
-# EKS Managed Nodegroup vars
-# ───────────────────────────────
 variable "nodegroup_name" {
-  description = "Name of the EKS managed nodegroup"
+  description = "Managed node group name"
   type        = string
-  default     = "raham-cluster-ng-1"
 }
 
 variable "node_instance_types" {
-  description = "EC2 instance types for EKS worker nodes (t3.micro is too small for production EKS — using t3.medium)"
+  description = "Worker node instance types"
   type        = list(string)
-  default     = ["m7i-flex.large"]
 }
 
 variable "node_volume_size" {
-  description = "EBS root volume size in GB for each EKS worker node"
+  description = "Worker node disk size in GB"
   type        = number
   default     = 20
 }
 
 variable "node_desired_size" {
-  description = "Desired number of worker nodes"
-  type        = number
-  default     = 3
-}
-
-variable "node_min_size" {
-  description = "Minimum number of worker nodes for autoscaling"
+  description = "Desired worker node count"
   type        = number
   default     = 2
 }
 
-variable "node_max_size" {
-  description = "Maximum number of worker nodes for autoscaling"
+variable "node_min_size" {
+  description = "Minimum worker node count"
   type        = number
-  default     = 6
+  default     = 1
+}
+
+variable "node_max_size" {
+  description = "Maximum worker node count"
+  type        = number
+  default     = 3
 }
