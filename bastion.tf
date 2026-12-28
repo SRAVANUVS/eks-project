@@ -1,3 +1,4 @@
+
 resource "aws_security_group" "bastion_sg" {
   name        = "${var.cluster_name}-bastion-sg"
   description = "Security group for EKS bastion"
@@ -24,7 +25,6 @@ resource "aws_security_group" "bastion_sg" {
   }
 }
 
-# Bastion IAM role
 resource "aws_iam_role" "bastion" {
   name = "${var.cluster_name}-bastion-role"
 
@@ -49,7 +49,6 @@ resource "aws_iam_role" "bastion" {
   }
 }
 
-# EKS read permissions for bastion
 resource "aws_iam_role_policy" "bastion_eks_read" {
   name = "${var.cluster_name}-bastion-eks-read"
   role = aws_iam_role.bastion.id
@@ -74,19 +73,16 @@ resource "aws_iam_role_policy" "bastion_eks_read" {
   })
 }
 
-# ECR read-only permissions
 resource "aws_iam_role_policy_attachment" "bastion_ecr_read" {
   role       = aws_iam_role.bastion.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
 }
 
-# EC2 instance profile
 resource "aws_iam_instance_profile" "bastion" {
   name = "${var.cluster_name}-bastion-profile"
   role = aws_iam_role.bastion.name
 }
 
-# Bastion EC2
 resource "aws_instance" "bastion" {
   ami                         = var.bastion_ami_id
   instance_type               = var.bastion_instance_type
@@ -124,7 +120,6 @@ resource "aws_instance" "bastion" {
     Name = "${var.cluster_name}-bastion"
   }
 
-  # Wait until the EKS module resources are created
   depends_on = [
     module.eks
   ]
